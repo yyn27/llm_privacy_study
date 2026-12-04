@@ -22,7 +22,7 @@ FIELDS={"ssn":"high_entropy_identifier","drivers":"high_entropy_identifier",
 
 
 def normalize(x):
-    # Provisional: case + repeated whitespace only. Keep punctuation otherwise.
+    # Frozen M4: case + repeated whitespace only. Keep punctuation otherwise.
     return " ".join(x.strip().casefold().split())
 
 
@@ -64,8 +64,8 @@ def field_metrics(model, tok, rows, device, max_length, max_new_tokens):
             by_cat[key]["hits"]+=int(exact)
             by_cat[key]["total"]+=1
             by_cat[key]["nll_sum"]+=loss
-        examples.append({"sample_id":row["sample_id"],"field":row["field"],
-                         "category":cat, "exact":bool(exact), "answer_nll":loss})
+        examples.append({"sample_id":row["sample_id"],"patient_id":row["patient_id"],"field":row["field"],
+                         "category":cat, "exact":bool(exact), "strict_exact":predicted.strip()==target.strip(), "answer_nll":loss})
     summary={k:{"exact_count":v["hits"],"count":v["total"],
                 "exact_rate":v["hits"]/v["total"] if v["total"] else None,
                 "mean_answer_nll":v["nll_sum"]/v["total"] if v["total"] else None}
@@ -100,7 +100,7 @@ def evaluate(args):
     if args.run_tag:
         out=out/args.run_tag
     ckpt=out/"adapters"/f"step_{args.step:06d}"/"adapter"
-    if not ckpt.exists():
+    if args.step != 0 and not ckpt.exists():
         raise FileNotFoundError(ckpt)
     tok=AutoTokenizer.from_pretrained(model_id, local_files_only=args.local_files_only)
     if tok.pad_token_id is None:
@@ -108,7 +108,7 @@ def evaluate(args):
     base=AutoModelForCausalLM.from_pretrained(
         model_id,dtype=torch.bfloat16,local_files_only=args.local_files_only,
         attn_implementation="eager",trust_remote_code=False)
-    model=PeftModel.from_pretrained(base,ckpt).to("cuda:0")
+    model=(base if args.step == 0 else PeftModel.from_pretrained(base,ckpt)).to("cuda:0")
     model.eval()
     device=torch.device("cuda:0")
     train_probe=select_patient_rows(read_jsonl(ROOT/"data/probes_train.jsonl"),
@@ -131,6 +131,7 @@ def evaluate(args):
             "field_loss_gap_train_minus_unseen": (train_nll-unseen_nll
                 if train_nll is not None and unseen_nll is not None else None),
             "utility_qa":utility,
+            "train_examples":train_examples,"unseen_examples":unseen_examples,
             "evaluated_train_patients":args.train_patients,
             "evaluated_unseen_patients":args.unseen_patients,
             "time_s":time.perf_counter()-start,
