@@ -1,0 +1,21 @@
+# M4 formal calibration configuration (M2-v2)
+train:
+  seed: 42
+  data_seed: 20261120
+  max_length: 512
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 8
+  learning_rate: 0.0002
+  warmup_steps: 20
+  scheduler: constant_with_warmup
+  optimizer: adamw_torch
+  max_steps: 12829
+  bf16: true
+  audit_interval: 80
+audit:
+  reference_limit: 1000
+  val_limit: 0
+  offline_train_patients: 50
+  offline_unseen_patients: 50
+  max_new_tokens: 48
+  scoring_batch_size: 8
