@@ -83,7 +83,7 @@ def train(args):
         "m2_meta_sha256": sha256(meta_path),
         "freeze_sha256": sha256(ROOT/"configs/freeze.md"),
         "status": "SMOKE_TEST" if ref_limit < 1000 or tc["max_steps"] <= 100
-                  else "UNFROZEN_FORMAL_CANDIDATE",
+                  else ("FORMAL_M4" if args.run_tag == "m4_v2" and args.canary_version == "v2" and args.config == "configs/train_args_m4.yaml" and tc["max_steps"] == 12829 and tc["audit_interval"] == 80 and ref_limit == 1000 and ac["val_limit"] == 0 else "UNFROZEN_FORMAL_CANDIDATE"),
     }
     if cfg_path.exists():
         previous = json.loads(cfg_path.read_text(encoding="utf-8"))
@@ -107,6 +107,19 @@ def train(args):
     # Capture the exact loaded tokenizer independently of the unavailable M2 revision.
     fingerprint = hashlib.sha256(tok.backend_tokenizer.to_str().encode("utf-8")).hexdigest()
     revision = getattr(model.config, "_commit_hash", None) or "unavailable"
+    if args.canary_version == "v2" and meta.get("tokenizer_sha256") != fingerprint:
+        raise ValueError("Tokenizer differs from M2-v2 generation")
+    if cfg["status"] == "FORMAL_M4":
+        from huggingface_hub import try_to_load_from_cache
+        cached = try_to_load_from_cache(model_id, "config.json")
+        expected = {"llama":"9213176726f574b556790deb65791e0c5aa438b6",
+                    "qwen":"989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+                    "gemma":"dcc83ea841ab6100d6b47a070329e1ba4cf78752"}[args.model]
+        if not isinstance(cached, str) or Path(cached).parent.name != expected:
+            raise ValueError("Cached model revision differs from M4 freeze")
+        if revision not in ("unavailable", expected):
+            raise ValueError("Loaded model revision differs from M4 freeze")
+        revision = expected
     if args.resume:
         old = json.loads(cfg_path.read_text(encoding="utf-8"))
         if (old.get("tokenizer_sha256") != fingerprint or
