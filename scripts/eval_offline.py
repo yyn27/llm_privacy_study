@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """M3 OFFLINE evaluation. Patient outcomes and utility NEVER feed online gate."""
 import argparse
+import hashlib
 from collections import defaultdict
 import json
 from pathlib import Path
@@ -102,12 +103,18 @@ def evaluate(args):
     ckpt=out/"adapters"/f"step_{args.step:06d}"/"adapter"
     if args.step != 0 and not ckpt.exists():
         raise FileNotFoundError(ckpt)
-    tok=AutoTokenizer.from_pretrained(model_id, local_files_only=args.local_files_only)
+    revision_args={}
+    if args.run_tag == "m4_v2":
+        run_config=json.loads((out/"config.json").read_text())
+        revision_args={"revision":run_config["model_revision"]}
+    tok=AutoTokenizer.from_pretrained(model_id, local_files_only=args.local_files_only, **revision_args)
+    if revision_args and hashlib.sha256(tok.backend_tokenizer.to_str().encode("utf-8")).hexdigest() != run_config["tokenizer_sha256"]:
+        raise ValueError("Offline tokenizer differs from training")
     if tok.pad_token_id is None:
         tok.pad_token=tok.eos_token
     base=AutoModelForCausalLM.from_pretrained(
         model_id,dtype=torch.bfloat16,local_files_only=args.local_files_only,
-        attn_implementation="eager",trust_remote_code=False)
+        attn_implementation="eager",trust_remote_code=False, **revision_args)
     model=(base if args.step == 0 else PeftModel.from_pretrained(base,ckpt)).to("cuda:0")
     model.eval()
     device=torch.device("cuda:0")
