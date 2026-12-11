@@ -141,7 +141,7 @@ def train(args):
         ckpt = max(checkpoints, key=lambda p: int(p.name.split("_")[-1]))
         model = PeftModel.from_pretrained(model, ckpt/"adapter", is_trainable=True)
     else:
-        if (out/"adapters").exists() or (out/"metrics.jsonl").exists():
+        if list((out/"adapters").glob("step_*")) or ((out/"metrics.jsonl").exists() and any(r["step"] != 0 for r in read_jsonl(out/"metrics.jsonl"))):
             raise FileExistsError("Existing checkpoints/logs: specify --resume; "
                                   "never overwrite a run implicitly")
         model = get_peft_model(model, lora_config)
