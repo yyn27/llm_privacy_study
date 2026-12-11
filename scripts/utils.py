@@ -82,7 +82,14 @@ def save_training_state(path, model, optimizer, step, microstep, train_loss, see
     import numpy as np
     from pathlib import Path
     path = Path(path)
-    path.mkdir(parents=True, exist_ok=True)
+    final_path = path
+    path = final_path.with_name(".partial_" + final_path.name)
+    if final_path.exists():
+        raise FileExistsError(final_path)
+    if path.exists():
+        import shutil
+        shutil.rmtree(path)
+    path.mkdir(parents=True, exist_ok=False)
     model.save_pretrained(path / "adapter", safe_serialization=True)
     state = {"optimizer": optimizer.state_dict(),
              "global_step": step, "microstep": microstep,
@@ -92,6 +99,7 @@ def save_training_state(path, model, optimizer, step, microstep, train_loss, see
              "cuda_rng": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else [],
              "numpy_rng": np.random.get_state()}
     torch.save(state, path / "trainer_state.pt")
+    os.rename(path, final_path)
 
 
 def restore_training_state(path, optimizer):
