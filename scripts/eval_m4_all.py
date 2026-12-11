@@ -25,7 +25,7 @@ def verify(model, seed):
     check(folder, 80, 12829, True)
     cfg = json.loads((folder/"config.json").read_text())
     if (cfg["model"] != model or cfg["seed"] != seed or cfg["canary_version"] != "v2"
-        or cfg["model_revision"] != REVISIONS[model] or cfg["status"] != "FORMAL_M4"
+        or cfg["model_revision"] != REVISIONS[model] or cfg["status"] != ("FORMAL_M4" if seed == 42 else "FORMAL_M5")
         or cfg["audit"]["reference_limit"] != 1000 or cfg["audit"]["val_limit"] != 0):
         raise ValueError("Unexpected formal run config")
     rows = read(folder/"metrics.jsonl")
