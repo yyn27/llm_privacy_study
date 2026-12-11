@@ -83,7 +83,7 @@ def train(args):
         "m2_meta_sha256": sha256(meta_path),
         "freeze_sha256": sha256(ROOT/"configs/freeze.md"),
         "status": "SMOKE_TEST" if ref_limit < 1000 or tc["max_steps"] <= 100
-                  else ("FORMAL_M4" if args.run_tag == "m4_v2" and args.canary_version == "v2" and args.config == "configs/train_args_m4.yaml" and tc["max_steps"] == 12829 and tc["audit_interval"] == 80 and ref_limit == 1000 and ac["val_limit"] == 0 else "UNFROZEN_FORMAL_CANDIDATE"),
+                  else (("FORMAL_M4" if seed == 42 else "FORMAL_M5") if args.run_tag == "m4_v2" and args.canary_version == "v2" and args.config == "configs/train_args_m4.yaml" and tc["max_steps"] == 12829 and tc["audit_interval"] == 80 and ref_limit == 1000 and ac["val_limit"] == 0 else "UNFROZEN_FORMAL_CANDIDATE"),
     }
     if cfg_path.exists():
         previous = json.loads(cfg_path.read_text(encoding="utf-8"))
@@ -95,6 +95,8 @@ def train(args):
     else:
         cfg_path.write_text(json.dumps(cfg, indent=2, default=str),
                             encoding="utf-8")
+    if cfg["status"] in ("FORMAL_M4", "FORMAL_M5") and seed not in (42, 43, 44):
+        raise ValueError("Unexpected formal seed")
     print(f"Loading {model_id}", flush=True)
     tok = AutoTokenizer.from_pretrained(model_id, local_files_only=args.local_files_only,
                                          trust_remote_code=False)
@@ -109,7 +111,7 @@ def train(args):
     revision = getattr(model.config, "_commit_hash", None) or "unavailable"
     if args.canary_version == "v2" and meta.get("tokenizer_sha256") != fingerprint:
         raise ValueError("Tokenizer differs from M2-v2 generation")
-    if cfg["status"] == "FORMAL_M4":
+    if cfg["status"] in ("FORMAL_M4", "FORMAL_M5"):
         from huggingface_hub import try_to_load_from_cache
         cached = try_to_load_from_cache(model_id, "config.json")
         expected = {"llama":"9213176726f574b556790deb65791e0c5aa438b6",
