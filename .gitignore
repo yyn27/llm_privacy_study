@@ -19,3 +19,6 @@ canaries/
 *.ckpt
 *.log
 hf_cache/
+
+canaries_v2/
+archives/
