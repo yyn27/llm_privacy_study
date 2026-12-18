@@ -103,7 +103,8 @@ def main():
             subset=[r for r in points if r["role"]==role and (model=="all" or r["model"]==model)]
             runs=[r for r in summaries if r["role"]==role and (model=="all" or r["model"]==model)]
             for key in ("exposure_score","negative_val_loss"):
-                col="auroc_"+key
+                col={"exposure_score":"auroc_exposure",
+                     "negative_val_loss":"auroc_negative_val_loss"}[key]
                 valid=[r[col] for r in runs if r[col] is not None]
                 tables.append(dict(role=role,model=model,predictor=key,runs=len(runs),
                     event_runs=sum(r["run_event_observed"] for r in runs),
