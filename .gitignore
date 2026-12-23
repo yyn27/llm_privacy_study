@@ -22,3 +22,6 @@ hf_cache/
 
 canaries_v2/
 archives/
+
+# M11 private local evidence bundles
+results_bundle*/
