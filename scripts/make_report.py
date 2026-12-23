@@ -46,6 +46,8 @@ def main():
     ap.add_argument("--out",type=Path,default=ROOT/"results_bundle")
     args=ap.parse_args()
     dest=args.out.resolve()
+    if dest == ROOT or any(dest == ROOT/x or (ROOT/x) in dest.parents for x in ("outputs","configs","docs","scripts","runs","data","canaries_v2")):
+        raise SystemExit("Output must be outside input directories")
     if dest.exists():
         raise SystemExit(f"{dest} already exists; use --out with a new directory to preserve evidence")
     missing=[p for p in REQUIRED if not (ROOT/p).is_file()]
@@ -58,7 +60,7 @@ def main():
             p=f"outputs/m9/audit_preview/{m}/{s}/audit_log.json"
             if not (ROOT/p).is_file(): missing.append(p)
     if missing: raise SystemExit("Missing required evidence:\n"+"\n".join(missing))
-    if args.pilot_dir and not args.pilot_dir.is_dir(): raise SystemExit("Invalid pilot directory")
+    if args.pilot_dir and (not args.pilot_dir.is_dir() or args.pilot_dir.resolve() in dest.parents or dest == args.pilot_dir.resolve()): raise SystemExit("Invalid pilot directory or output nested within pilot")
     frozen=json.loads((ROOT/REQUIRED[0]).read_text())
     protocol=json.loads((ROOT/"outputs/gate_v2/protocol.json").read_text())
     for rel,h in {**frozen["inputs"],**protocol["calibration_inputs"]}.items():
@@ -75,7 +77,7 @@ def main():
     residual=csv("outputs/m9/residual_leakage.csv")
     if residual.duplicated(KEY+["group","level","field"]).any(): raise ValueError("Duplicate residual rows")
     overall=residual[residual.field.eq("overall")]
-    expected={(m,s,p,g,l) for m,s,p in EXPECTED for g in ("train","unseen") for l in ("L1","L2","L3")}
+    expected={(m,s,p,g,l) for m,s,p in EXPECTED for g in ("train","unseen") for l in ("L1","L2","L3","L1_L2_L3_union")}
     if set(overall[KEY+["group","level"]].itertuples(index=False,name=None))!=expected:
         raise ValueError("Incomplete attack coverage")
     if not ((residual.n>0)&(residual.hits>=0)&(residual.hits<=residual.n)&((residual.rate-residual.hits/residual.n).abs()<1e-9)).all():
@@ -143,7 +145,7 @@ def main():
     fig,ax=plt.subplots(figsize=(6,5))
     for m,g in d.groupby("model"):
         ax.scatter(g.trigger_step,g.first_confirmed_leakage,label=m)
-    lo=0;hi=max(d.trigger_step.max(),d.first_confirmed_leakage.max(),1)
+    lo=0;hi=max(1, d.trigger_step.max(), d.first_confirmed_leakage.max())
     ax.plot([lo,hi],[lo,hi],"--",color="gray");ax.set(xlabel="Gate V2 trigger step",ylabel="First confirmed leakage step")
     ax.legend();figure(fig,ax,d,"fig02_rq1_timing")
     cols=["utility","train_common_rate","unseen_common_rate","trigger_step","selected_step"]
