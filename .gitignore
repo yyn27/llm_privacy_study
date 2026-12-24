@@ -25,3 +25,44 @@ archives/
 
 # M11 private local evidence bundles
 results_bundle*/
+
+# Experiment data, outputs and model weights
+/data/**
+/canaries_v2/**
+/runs/**
+/outputs/**
+/results_bundle*/
+/backup_logs/**
+/selected_adapters*
+
+# Preserve directory structure
+!/data/**/
+!/canaries_v2/**/
+!/runs/**/
+!/outputs/**/
+!/data/**/.gitkeep
+!/canaries_v2/**/.gitkeep
+!/runs/**/.gitkeep
+!/outputs/**/.gitkeep
+
+# Archives and model weights
+*.tar
+*.tar.gz
+*.zip
+*.7z
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+
+# Credentials and local environment
+.env
+.env.*
+*.pem
+*.key
+.rclone.conf
+rclone.conf
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
